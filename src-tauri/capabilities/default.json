@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "starfall-remote",
+  "description": "底部風景、小卡片與完整遊戲（遊戲網站）可以使用的功能：拖曳小卡片、打開遊戲、隱藏、系統通知、回報可點擊區域",
+  "windows": [
+    "strip",
+    "mini",
+    "main"
+  ],
+  "remote": {
+    "urls": [
+      "https://07050418.xyz/*"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "allow-open-main",
+    "allow-hide-mini",
+    "allow-notify",
+    "allow-set-hit-regions"
+  ]
+}
