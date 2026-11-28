@@ -1,6 +1,6 @@
 [package]
 name = "starfall-desktop"
-version = "1.1.0"
+version = "1.2.0"
 description = "星殞大陸 Starfall Wastes 桌面小窗"
 edition = "2021"
 

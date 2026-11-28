@@ -28,6 +28,8 @@ struct Dnd(AtomicBool);
 struct Mode(Mutex<String>);
 /// 底部風景裡可以點的區域（網頁座標，CSS 像素）：[x, y, 寬, 高]
 struct Hits(Mutex<Vec<[f64; 4]>>);
+/// 底部風景目前的高度（邏輯像素）：平常 200，展開面板時變高（往上長）
+struct StripH(Mutex<f64>);
 
 // ---------- 模式設定檔 ----------
 
@@ -64,7 +66,13 @@ fn strip_rect(app: &AppHandle) -> Option<(PhysicalPosition<i32>, PhysicalSize<u3
     let m = app.primary_monitor().ok().flatten()?;
     let sf = m.scale_factor();
     let wa = m.work_area();
-    let h = (STRIP_H * sf).round() as u32;
+    let logical = app
+        .state::<StripH>()
+        .0
+        .lock()
+        .map(|h| *h)
+        .unwrap_or(STRIP_H);
+    let h = ((logical * sf).round() as u32).min(wa.size.height);
     let y = wa.position.y + wa.size.height as i32 - h as i32;
     Some((
         PhysicalPosition::new(wa.position.x, y),
@@ -243,7 +251,8 @@ fn start_hover_loop(app: AppHandle) {
                         .any(|r| lx >= r[0] && lx <= r[0] + r[2] && ly >= r[1] && ly <= r[1] + r[3])
                 })
                 .unwrap_or(false);
-            if inside == ignoring {
+            // 狀態改變時切換；另外每秒重設一次，避免和實際狀態對不上
+            if inside == ignoring || tick % 20 == 0 {
                 ignoring = !inside;
                 let _ = w.set_ignore_cursor_events(ignoring);
             }
@@ -311,6 +320,25 @@ fn notify(app: AppHandle, state: tauri::State<'_, Dnd>, title: String, body: Str
         return;
     }
     let _ = app.notification().builder().title(title).body(body).show();
+}
+
+/// 底部風景展開／收起面板：視窗往上長高（最高 800），展開時拿到鍵盤焦點才能打字聊天
+#[tauri::command]
+fn set_strip_expanded(app: AppHandle, expanded: bool, height: Option<f64>) {
+    let h = if expanded {
+        height.unwrap_or(600.0).clamp(STRIP_H, 800.0)
+    } else {
+        STRIP_H
+    };
+    if let Ok(mut cur) = app.state::<StripH>().0.lock() {
+        *cur = h;
+    }
+    place_strip(&app);
+    if let Some(w) = app.get_webview_window("strip") {
+        if expanded {
+            let _ = w.set_focus();
+        }
+    }
 }
 
 /// 底部風景回報可以點的區域
@@ -443,11 +471,13 @@ fn main() {
         .manage(Dnd(AtomicBool::new(false)))
         .manage(Mode(Mutex::new("strip".into())))
         .manage(Hits(Mutex::new(Vec::new())))
+        .manage(StripH(Mutex::new(STRIP_H)))
         .invoke_handler(tauri::generate_handler![
             open_main,
             hide_mini,
             notify,
-            set_hit_regions
+            set_hit_regions,
+            set_strip_expanded
         ])
         .setup(|app| {
             let handle = app.handle().clone();

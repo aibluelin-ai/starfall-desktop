@@ -18,6 +18,7 @@
     "allow-open-main",
     "allow-hide-mini",
     "allow-notify",
-    "allow-set-hit-regions"
+    "allow-set-hit-regions",
+    "allow-set-strip-expanded"
   ]
 }
