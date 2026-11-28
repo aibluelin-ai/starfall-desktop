@@ -1,0 +1,64 @@
+# 星殞大陸桌面版：在 GitHub 的雲端電腦上打包 Windows 和 Mac 安裝檔
+# 用法：到 GitHub 儲存庫的「Actions」→「打包桌面版」→「Run workflow」
+# 版本號在 src-tauri/tauri.conf.json 的 "version"，打包完成會在「Releases」建立一個草稿
+name: 打包桌面版
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ''
+            targets: ''
+          - platform: macos-latest
+            args: '--target universal-apple-darwin'
+            targets: 'aarch64-apple-darwin,x86_64-apple-darwin'
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: 取得程式碼
+        uses: actions/checkout@v4
+
+      - name: 安裝 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 安裝 Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+
+      - name: Rust 快取（第二次以後打包比較快）
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: 安裝 Tauri 工具
+        run: npm install
+
+      - name: 產生各尺寸圖示
+        run: npx tauri icon src-tauri/app-icon.png
+
+      - name: 打包並上傳到 Releases
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: '星殞大陸桌面版 v__VERSION__'
+          releaseBody: |
+            ## 下載
+            - **Windows**：下載結尾是 `_x64-setup.exe` 的檔案
+            - **Mac**（Apple 晶片和 Intel 都能用）：下載結尾是 `.dmg` 的檔案
+
+            安裝步驟請看遊戲裡「設定 → 🖥️ 桌面小窗」。
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
